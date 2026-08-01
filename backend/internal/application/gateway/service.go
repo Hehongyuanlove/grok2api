@@ -605,9 +605,7 @@ func (s *Service) createResponseAt(ctx context.Context, input Input, path string
 	ctx, egressTrace := infraegress.WithTrace(ctx)
 	startedAt := time.Now()
 	var firstToken *firstTokenTimer
-	if input.Streaming {
-		firstToken = newFirstTokenTimer(startedAt)
-	}
+	firstToken = newFirstTokenTimer(startedAt)
 	eventID := newAuditEventID()
 	operation := input.Operation
 	if operation == "" {
@@ -1065,6 +1063,11 @@ attemptLoop:
 		}
 		if response.StatusCode >= 200 && response.StatusCode < 300 {
 			s.selector.markSuccess(ctx, credential, lease.QuotaProbe)
+			// 非流式请求在首个成功上游响应就绪时标记首字节延迟（TTFB）；
+			// 流式请求的首 token 由 HTTP 层在首个 SSE chunk 写出时标记。
+			if !input.Streaming {
+				firstToken.mark()
+			}
 			if diagnostic := response.RecoveredPrimaryFailure; diagnostic != nil {
 				recoveredFailure := newHTTPUpstreamFailure(diagnostic.StatusCode, diagnostic.Body, credential.ID, credential.Name)
 				if recoveredFailure.AccountBlocked || (credential.Provider == accountdomain.ProviderBuild && s.shouldInvalidateBuildForbidden(recoveredFailure)) {
@@ -1119,7 +1122,7 @@ attemptLoop:
 				record.NumServerSideToolsUsed = usage.NumServerSideToolsUsed
 				record.ContextInputTokens = usage.ContextInputTokens
 				record.ContextOutputTokens = usage.ContextOutputTokens
-				if successful && input.Streaming {
+				if successful && firstToken != nil {
 					record.FirstTokenMS = firstToken.milliseconds()
 				}
 				record.DurationMS = time.Since(startedAt).Milliseconds()
