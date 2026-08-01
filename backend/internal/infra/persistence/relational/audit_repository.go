@@ -527,7 +527,7 @@ func nonNegative(value int64) int64 {
 }
 
 func normalizedFirstToken(value audit.Record) *int64 {
-	if value.FirstTokenMS == nil || !value.Streaming || value.StatusCode < 200 || value.StatusCode >= 300 || value.ErrorCode != "" {
+	if value.FirstTokenMS == nil || value.StatusCode < 200 || value.StatusCode >= 300 || value.ErrorCode != "" {
 		return nil
 	}
 	normalized := nonNegative(*value.FirstTokenMS)
