@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/chenyme/grok2api/backend/internal/domain/account"
@@ -144,34 +145,53 @@ func (r *aliasRouteResolver) GetByProviderUpstream(_ context.Context, providerVa
 
 func TestResolvePublicModelRoutesGatesDynamicAliasesAndPreservesCompatibility(t *testing.T) {
 	route := modeldomain.Route{
-		ID: 1, PublicID: "Build/grok-4.5", Provider: account.ProviderBuild, UpstreamModel: "grok-4.5",
+		ID: 1, PublicID: "Build/grok-4.20-0309-reasoning", Provider: account.ProviderBuild, UpstreamModel: "grok-4.20-0309-reasoning",
 		Capability: modeldomain.CapabilityResponses, Enabled: true,
 	}
 	service := &Service{
 		models: &aliasRouteResolver{
-			byPublic: map[string][]modeldomain.Route{"Build/grok-4.5": {route}},
+			byPublic: map[string][]modeldomain.Route{"Build/grok-4.20-0309-reasoning": {route}},
 		},
 		providers: provider.NewRegistry(console.NewAdapter(console.Config{}, nil, nil)),
 	}
 
 	// Base model always works.
-	routes, effort, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.5", false)
+	routes, effort, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.20-0309-reasoning", false)
 	if err != nil || len(routes) != 1 || effort != "" {
 		t.Fatalf("base resolve = %#v, %q, %v", routes, effort, err)
 	}
 
 	// Effort alias rejected when key disabled aliases.
-	if _, _, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.5-low", false); !errors.Is(err, repository.ErrNotFound) {
+	if _, _, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.20-0309-reasoning-low", false); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("expected not found without aliases, got %v", err)
 	}
 
 	// Effort alias accepted when enabled and only real levels work.
-	routes, effort, err = service.resolvePublicModelRoutes(context.Background(), "grok-4.5-low", true)
+	routes, effort, err = service.resolvePublicModelRoutes(context.Background(), "grok-4.20-0309-reasoning-low", true)
 	if err != nil || len(routes) != 1 || effort != "low" {
 		t.Fatalf("alias resolve = %#v, %q, %v", routes, effort, err)
 	}
-	if _, _, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.5-none", true); err == nil {
-		t.Fatal("grok-4.5-none must be rejected: grok-4.5 cannot disable reasoning")
+	if _, _, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.20-0309-reasoning-none", true); err == nil {
+		t.Fatal("grok-4.20-0309-reasoning-none must be rejected: reasoning model cannot disable reasoning")
+	}
+
+	// Console static grok-4.5 aliases stay callable regardless of the per-key switch.
+	console45Route := modeldomain.Route{
+		ID: 3, PublicID: "Console/grok-4.5", Provider: account.ProviderConsole, UpstreamModel: "grok-4.5",
+		Capability: modeldomain.CapabilityResponses, Enabled: true,
+	}
+	service.models = &aliasRouteResolver{
+		byPublic: map[string][]modeldomain.Route{"Console/grok-4.5": {console45Route}},
+		byUp:     map[string]modeldomain.Route{string(account.ProviderConsole) + "/grok-4.5": console45Route},
+	}
+	for _, name := range []string{"grok-4.5-low", "grok-4.5-medium", "grok-4.5-high"} {
+		routes, effort, err = service.resolvePublicModelRoutes(context.Background(), name, false)
+		if err != nil || len(routes) != 1 || routes[0].PublicID != "Console/grok-4.5" || effort != strings.TrimPrefix(name, "grok-4.5-") {
+			t.Fatalf("console grok-4.5 alias %q resolve = %#v, %q, %v", name, routes, effort, err)
+		}
+	}
+	if _, _, err := service.resolvePublicModelRoutes(context.Background(), "grok-4.5-none", false); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("grok-4.5-none must stay unknown: grok-4.5 cannot disable reasoning, got %v", err)
 	}
 
 	// Registered aliases existed before the per-key switch and remain callable for compatibility.

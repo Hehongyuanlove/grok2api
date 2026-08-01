@@ -107,7 +107,8 @@ func (a *Adapter) QuotaMode(upstreamModel string) string {
 	if spec, ok := Resolve(upstreamModel); ok {
 		return spec.Mode
 	}
-	return ""
+	// 手动创建的自定义模型（OriginManual）不在内置目录中，默认按 auto 对话模式计算配额。
+	return "auto"
 }
 
 func (a *Adapter) TierOrder(upstreamModel string) []account.WebTier {

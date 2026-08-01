@@ -49,6 +49,7 @@ export type AuditDTO = {
   cachedInputTokens: number;
   outputTokens: number;
   reasoningTokens: number;
+  reasoningEffort?: string;
   totalTokens: number;
   costInUsdTicks: number;
   estimatedCostInUsdTicks: number;

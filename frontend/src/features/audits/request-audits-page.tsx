@@ -189,10 +189,11 @@ export function RequestAuditsPage() {
         {auditsQuery.isError ? <ErrorState message={auditsQuery.error.message} onRetry={() => void auditsQuery.refetch()} /> : null}
         {result && result.items.length === 0 ? <EmptyState /> : null}
         {auditsQuery.isPending || (result && result.items.length > 0) ? (
-          <Table viewportRows={20} rowHeight={72} aria-busy={auditsQuery.isFetching} className={cn("min-w-[1184px] table-fixed text-xs transition-opacity", auditsQuery.isPlaceholderData && "pointer-events-none opacity-60")}>
+          <Table viewportRows={20} rowHeight={72} aria-busy={auditsQuery.isFetching} className={cn("min-w-[1204px] table-fixed text-xs transition-opacity", auditsQuery.isPlaceholderData && "pointer-events-none opacity-60")}>
             <colgroup>
               <col className="w-44" />
               <col className="w-36" />
+              <col className="w-20" />
               <col className="w-24" />
               <col className="w-24" />
               <col className="w-76" />
@@ -204,6 +205,7 @@ export function RequestAuditsPage() {
               <TableRow className="hover:bg-transparent">
                 <SortableTableHead field="request" sortBy={sort.field} sortOrder={sort.order} onSort={changeSort}>{t("audits.request")}</SortableTableHead>
                 <SortableTableHead field="model" sortBy={sort.field} sortOrder={sort.order} onSort={changeSort}>{t("audits.model")}</SortableTableHead>
+                <TableHead className="text-center">{t("audits.reasoningEffort")}</TableHead>
                 <TableHead className="text-center">{t("audits.egress")}</TableHead>
                 <SortableTableHead field="billing" sortBy={sort.field} sortOrder={sort.order} initialOrder="desc" onSort={changeSort}>{t("audits.billing")}</SortableTableHead>
                 <SortableTableHead field="tokens" sortBy={sort.field} sortOrder={sort.order} initialOrder="desc" className="px-3" onSort={changeSort}>{t("audits.tokens")}</SortableTableHead>
@@ -213,9 +215,9 @@ export function RequestAuditsPage() {
               </TableRow>
             </TableHeader>
             {auditsQuery.isPending ? (
-              <TableBody><TableLoadingRow colSpan={8} /></TableBody>
+              <TableBody><TableLoadingRow colSpan={9} /></TableBody>
             ) : (
-              <VirtualTableBody items={result?.items ?? []} colSpan={8} rowHeight={72} overscan={6} renderRow={renderAuditRow} />
+              <VirtualTableBody items={result?.items ?? []} colSpan={9} rowHeight={72} overscan={6} renderRow={renderAuditRow} />
             )}
           </Table>
         ) : null}
@@ -237,6 +239,7 @@ const AuditRow = memo(function AuditRow({ audit, locale, onOpen }: { audit: Audi
           clientKey={audit.clientKeyName || `#${audit.clientKeyId}`}
         />
       </TableCell>
+      <TableCell className="text-center"><ReasoningEffortValue effort={audit.reasoningEffort} /></TableCell>
       <TableCell className="text-center"><EgressValue audit={audit} /></TableCell>
       <TableCell><BillingValue audit={audit} /></TableCell>
       <TableCell className="px-3"><UsageDetails audit={audit} locale={locale} /></TableCell>
@@ -246,6 +249,17 @@ const AuditRow = memo(function AuditRow({ audit, locale, onOpen }: { audit: Audi
     </TableRow>
   );
 });
+
+function ReasoningEffortValue({ effort }: { effort?: string }) {
+  if (!effort) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-accent/50 px-2 py-0.5 text-[11px] font-medium text-foreground">
+      {effort}
+    </span>
+  );
+}
 
 function ResponsePerformance({ audit, locale }: { audit: AuditDTO; locale: string }) {
   const { t } = useTranslation();

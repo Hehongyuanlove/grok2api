@@ -145,6 +145,9 @@ func (d *Database) initializeSchema(ctx context.Context) error {
 	if err := d.migrateBuildResponseHeaderTimeout(ctx); err != nil {
 		return fmt.Errorf("迁移 Grok Build 响应头超时: %w", err)
 	}
+	if err := d.ensureAuditReasoningEffortColumn(ctx); err != nil {
+		return fmt.Errorf("迁移请求审计推理等级字段: %w", err)
+	}
 	if err := d.ensureConsoleConstraints(ctx); err != nil {
 		return fmt.Errorf("迁移 Console 数据库约束: %w", err)
 	}
@@ -248,6 +251,20 @@ func (d *Database) migrateBuildResponseHeaderTimeout(ctx context.Context) error 
 		}
 	}
 	return errors.New("runtime settings changed repeatedly during migration")
+}
+
+// ensureAuditReasoningEffortColumn 补充 request_audits.reasoning_effort 列。
+// gorm AutoMigrate 对 SQLite 已存在表不一定会新增列，这里显式补齐，
+// 保证旧库升级后审计可以记录推理等级。
+func (d *Database) ensureAuditReasoningEffortColumn(ctx context.Context) error {
+	db := d.db.WithContext(ctx)
+	if db.Migrator().HasColumn(&requestAuditModel{}, "ReasoningEffort") {
+		return nil
+	}
+	if d.dialect == "postgres" {
+		return db.Exec("ALTER TABLE request_audits ADD COLUMN IF NOT EXISTS reasoning_effort varchar(16) NOT NULL DEFAULT ''").Error
+	}
+	return db.Exec("ALTER TABLE request_audits ADD COLUMN reasoning_effort varchar(16) NOT NULL DEFAULT ''").Error
 }
 
 func (d *Database) dropRedundantResponseExpiryIndexes(ctx context.Context) error {

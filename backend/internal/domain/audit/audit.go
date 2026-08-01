@@ -93,6 +93,7 @@ type Record struct {
 	CachedInputTokens       int64
 	OutputTokens            int64
 	ReasoningTokens         int64
+	ReasoningEffort         string
 	TotalTokens             int64
 	CostInUSDTicks          int64
 	EstimatedCostInUSDTicks int64

@@ -106,7 +106,9 @@ func (a *Adapter) ForwardResponse(ctx context.Context, request provider.Response
 	}
 	spec, ok := Resolve(request.Model)
 	if !ok {
-		return jsonProviderResponse(http.StatusBadRequest, map[string]any{"error": map[string]any{"type": "invalid_request_error", "message": "Console 模型不存在"}}), nil
+		// 手动创建的自定义模型（OriginManual）不在内置目录中；按默认规格转发，
+		// 透传用户请求的模型名，不注入推理/搜索工具/默认输出上限。
+		spec = ModelSpec{UpstreamModel: request.Model}
 	}
 	token, err := a.cipher.Decrypt(request.Credential.EncryptedAccessToken)
 	if err != nil {

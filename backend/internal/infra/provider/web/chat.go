@@ -21,6 +21,7 @@ import (
 	"github.com/chenyme/grok2api/backend/internal/domain/account"
 	domainegress "github.com/chenyme/grok2api/backend/internal/domain/egress"
 	inferencedomain "github.com/chenyme/grok2api/backend/internal/domain/inference"
+	modeldomain "github.com/chenyme/grok2api/backend/internal/domain/model"
 	infraegress "github.com/chenyme/grok2api/backend/internal/infra/egress"
 	"github.com/chenyme/grok2api/backend/internal/infra/provider"
 	"github.com/chenyme/grok2api/backend/internal/infra/provider/conversation"
@@ -155,7 +156,10 @@ func (a *Adapter) ForwardResponse(ctx context.Context, request provider.Response
 		}
 		return a.forwardLiteChatCompletion(ctx, request, input, normalized, spec)
 	}
-	if !ok || spec.Capability != "chat" {
+	if !ok {
+		// 手动创建的自定义模型（OriginManual）不在内置目录中；按默认文本对话规格处理。
+		spec = ModelSpec{PublicID: request.Model, UpstreamModel: request.Model, Capability: modeldomain.CapabilityChat, Mode: "auto", MinimumTier: account.WebTierBasic}
+	} else if spec.Capability != "chat" {
 		return jsonProviderResponse(http.StatusBadRequest, map[string]any{"error": map[string]any{"message": "模型不支持文本对话", "type": "invalid_request_error"}}), nil
 	}
 

@@ -27,13 +27,14 @@ FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS backend-builder
 
 ARG TARGETOS
 ARG TARGETARCH
+ARG GOPROXY
 
 WORKDIR /src/backend
 RUN apk add --no-cache ca-certificates git
 
 COPY backend/go.mod backend/go.sum ./
 RUN --mount=type=cache,id=grok2api-go-mod,target=/go/pkg/mod,sharing=locked \
-    go mod download
+    GOPROXY=${GOPROXY:-https://proxy.golang.org,direct} go mod download
 
 COPY backend/cmd ./cmd
 COPY backend/internal ./internal

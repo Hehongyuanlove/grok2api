@@ -61,6 +61,11 @@ export function ModelsPage() {
     resolver: zodResolver(schema),
     defaultValues: { publicId: "", provider: "grok_build", upstreamModel: "", capability: "responses", enabled: true, bindingMode: false, accountIds: [] },
   });
+  const capabilitiesByProvider: Record<ModelForm["provider"], ModelForm["capability"][]> = {
+    grok_build: ["responses", "video"],
+    grok_web: ["chat", "image", "image_edit", "video"],
+    grok_console: ["responses"],
+  };
   const modelEnabled = useWatch({ control: form.control, name: "enabled" });
   const selectedProvider = useWatch({ control: form.control, name: "provider" });
   const selectedCapability = useWatch({ control: form.control, name: "capability" });
@@ -320,19 +325,34 @@ export function ModelsPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>{t("models.provider")}</Label>
-                    <Select value={selectedProvider} disabled>
+                    <Select value={selectedProvider} onValueChange={(value) => {
+                      const provider = value as ModelForm["provider"];
+                      form.setValue("provider", provider);
+                      const supported = capabilitiesByProvider[provider];
+                      if (!supported.includes(form.getValues("capability"))) {
+                        form.setValue("capability", supported[0], { shouldValidate: true });
+                      }
+                    }}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="grok_build">{t("models.providerGrokBuild")}</SelectItem></SelectContent>
+                      <SelectContent>
+                        <SelectItem value="grok_build">{t("models.providerGrokBuild")}</SelectItem>
+                        <SelectItem value="grok_web">{t("models.providerGrokWeb")}</SelectItem>
+                        <SelectItem value="grok_console">{t("console.name")}</SelectItem>
+                      </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label>{t("models.capability")}</Label>
-                    <Select value={selectedCapability} disabled>
+                    <Select value={selectedCapability} onValueChange={(value) => form.setValue("capability", value as ModelForm["capability"], { shouldValidate: true })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="responses">Responses</SelectItem></SelectContent>
+                      <SelectContent>
+                        {capabilitiesByProvider[selectedProvider].map((capability) => (
+                          <SelectItem key={capability} value={capability}>{capability}</SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2 sm:col-span-2"><Label htmlFor="model-upstream-id">{t("models.upstream")}</Label><Input id="model-upstream-id" {...form.register("upstreamModel")} />{form.formState.errors.upstreamModel ? <p className="text-xs text-destructive">{form.formState.errors.upstreamModel.message}</p> : null}</div>
+                  <div className="space-y-2 sm:col-span-2"><Label htmlFor="model-upstream-id">{t("models.upstream")}</Label><Input id="model-upstream-id" {...form.register("upstreamModel")} placeholder={selectedProvider === "grok_build" ? "Build/grok-4.5" : selectedProvider === "grok_web" ? "Web/grok-chat-fast" : "Console/grok-4.5"} />{form.formState.errors.upstreamModel ? <p className="text-xs text-destructive">{form.formState.errors.upstreamModel.message}</p> : null}</div>
                 </div>
               ) : null}
               <section className="rounded-lg bg-muted/25 p-3">

@@ -187,13 +187,11 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (modeldomain.Ro
 	if !validUpstreamModel {
 		return modeldomain.Route{}, invalidInput("upstreamModel 必须属于所选 Provider 且长度为 1-255 个字符")
 	}
-	definition, err := s.validateProviderCapability(input.Provider, input.Capability)
-	if err != nil {
+	if _, err := s.validateProviderCapability(input.Provider, input.Capability); err != nil {
 		return modeldomain.Route{}, err
 	}
-	if definition.ModelCatalog == provider.ModelCatalogStatic && s.providers.QuotaMode(input.Provider, upstreamModel) == "" {
-		return modeldomain.Route{}, invalidInput(fmt.Sprintf("%s 仅支持内置模型目录中的上游模型", definition.ModelNamespace))
-	}
+	// 静态目录（Console/Web）仅约束同步与内置目录模型；手动创建允许目录外的
+	// 自定义上游模型（OriginManual），转发时按各渠道默认规格处理。
 	accountIDs, err := s.validateBoundAccounts(ctx, input.Provider, input.AccountIDs)
 	if err != nil {
 		return modeldomain.Route{}, err
